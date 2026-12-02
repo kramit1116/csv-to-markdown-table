@@ -37,11 +37,22 @@ def validate_delimiter(delimiter: object) -> None:
 
 
 def convert(text: str, delimiter: str = ",") -> str:
-    """Convert decoded CSV text into a Markdown pipe table, ending with a newline."""
-    validate_delimiter(delimiter)
-    if text.startswith("﻿"):
-        text = text[1:]
+    """Convert decoded CSV text into a Markdown pipe table, ending with a newline.
 
+    One leading U+FEFF (byte order mark) is ignored.
+    """
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    return convert_without_bom(text, delimiter)
+
+
+def convert_without_bom(text: str, delimiter: str = ",") -> str:
+    """Like ``convert`` but keeps a leading U+FEFF as cell data.
+
+    The CLI uses this after decoding with ``utf-8-sig``, which has already removed the one
+    BOM that is ignored; any further U+FEFF is part of the first cell.
+    """
+    validate_delimiter(delimiter)
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
     try:
         rows = [row for row in reader if row != []]

@@ -5,7 +5,7 @@ import os
 import sys
 import tempfile
 
-from .core import CsvmdError, convert, validate_delimiter
+from .core import CsvmdError, convert_without_bom, validate_delimiter
 
 STDIN_MARKER = "-"
 TAB_ALIASES = frozenset({"\\t", "tab"})
@@ -134,4 +134,4 @@ def _convert_input(path: str, delimiter: str) -> str:
             f"input is not valid UTF-8: byte 0x{bad} at offset {offset} ({exc.reason})"
         ) from None
 
-    return convert(text, delimiter)
+    return convert_without_bom(text, delimiter)
