@@ -7,5 +7,13 @@ check() {
   if bash -c "$3"; then echo "PASS $1"; else echo "FAIL $1"; failed="$failed $1"; fi
   echo "::endgroup::"
 }
+check AC-1 'Converting examples/sample.csv produces exactly examples/sample.md (the normativ' "$(cat <<'FORGE_AC_1'
+bash -c 'set -euo pipefail; uv run pytest -q tests/test_format.py; uv run python -m csvmd examples/sample.csv | cmp - examples/sample.md'
+FORGE_AC_1
+)"
+check AC-2 'Input is read from a file path argument, from stdin when INPUT is omitted, and f' "$(cat <<'FORGE_AC_2'
+uv run pytest -q tests/test_input.py
+FORGE_AC_2
+)"
 [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
-echo "all 0 acceptance check(s) passed"
+echo "all 2 acceptance check(s) passed"

@@ -1,0 +1,50 @@
+"""Pure conversion logic: CSV text in, GitHub Flavored Markdown table text out. No I/O."""
+
+import csv
+import io
+import re
+
+_PIPE_RUN = re.compile(r"(\\*)\|")
+
+
+class CsvmdError(Exception):
+    """Raised for every conversion error."""
+
+
+def escape_cell(value: str) -> str:
+    """Escape one cell so it stays a single GFM table cell.
+
+    Line breaks (CRLF, then CR, then LF) become ``<br>``. A pipe preceded by a run of n
+    backslashes becomes 2n+1 backslashes followed by the pipe. Nothing else changes.
+    """
+    value = value.replace("\r\n", "<br>").replace("\r", "<br>").replace("\n", "<br>")
+    return _PIPE_RUN.sub(lambda m: m.group(1) * 2 + "\\|", value)
+
+
+def _render_line(cells: list[str]) -> str:
+    return "| " + " | ".join(cells) + " |\n"
+
+
+def convert(text: str, delimiter: str = ",") -> str:
+    """Convert decoded CSV text into a Markdown pipe table, ending with a newline."""
+    if text.startswith("﻿"):
+        text = text[1:]
+
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter, strict=True)
+    try:
+        rows = [row for row in reader if row != []]
+    except csv.Error as exc:
+        raise CsvmdError(f"malformed CSV at line {reader.line_num}: {exc}") from None
+
+    if not rows:
+        raise CsvmdError("input is empty")
+
+    width = max(len(row) for row in rows)
+    lines = []
+    for index, row in enumerate(rows):
+        cells = [escape_cell(cell) for cell in row]
+        cells.extend([""] * (width - len(cells)))
+        lines.append(_render_line(cells))
+        if index == 0:
+            lines.append(_render_line(["---"] * width))
+    return "".join(lines)
