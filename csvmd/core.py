@@ -25,8 +25,20 @@ def _render_line(cells: list[str]) -> str:
     return "| " + " | ".join(cells) + " |\n"
 
 
+_FORBIDDEN_DELIMITERS = frozenset({'"', "\r", "\n"})
+
+
+def validate_delimiter(delimiter: object) -> None:
+    """Raise CsvmdError unless ``delimiter`` is one character other than '"', CR and LF."""
+    if not isinstance(delimiter, str) or len(delimiter) != 1:
+        raise CsvmdError(f"delimiter must be exactly one character, got {delimiter!r}")
+    if delimiter in _FORBIDDEN_DELIMITERS:
+        raise CsvmdError(f"delimiter must not be {delimiter!r}")
+
+
 def convert(text: str, delimiter: str = ",") -> str:
     """Convert decoded CSV text into a Markdown pipe table, ending with a newline."""
+    validate_delimiter(delimiter)
     if text.startswith("﻿"):
         text = text[1:]
 
