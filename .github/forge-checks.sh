@@ -39,5 +39,13 @@ check AC-8 'Empty input, missing/unreadable/directory input, invalid UTF-8, malf
 uv run pytest -q tests/test_errors.py
 FORGE_AC_8
 )"
+check AC-9 'A cell of 1,000,000 characters converts intact, and a 50,000-row by 5-column CSV' "$(cat <<'FORGE_AC_9'
+uv run pytest -q tests/test_limits.py
+FORGE_AC_9
+)"
+check AC-10 'The runtime package imports only Python standard library modules and declares no' "$(cat <<'FORGE_AC_10'
+uv run pytest -q tests/test_stdlib_only.py
+FORGE_AC_10
+)"
 [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
-echo "all 8 acceptance check(s) passed"
+echo "all 10 acceptance check(s) passed"

@@ -6,6 +6,11 @@ import re
 
 _PIPE_RUN = re.compile(r"(\\*)\|")
 
+# Python's default csv field limit is 131072 characters; cells of 1,000,000+ must parse.
+# A fixed 2**31 - 1 is used because sys.maxsize can overflow the C long on some platforms.
+_FIELD_SIZE_LIMIT = 2**31 - 1
+csv.field_size_limit(_FIELD_SIZE_LIMIT)
+
 
 class CsvmdError(Exception):
     """Raised for every conversion error."""
