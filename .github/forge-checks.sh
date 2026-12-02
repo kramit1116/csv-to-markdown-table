@@ -15,6 +15,10 @@ check AC-2 'Input is read from a file path argument, from stdin when INPUT is om
 uv run pytest -q tests/test_input.py
 FORGE_AC_2
 )"
+check AC-3 '-o/--output writes the table to a file (creating or replacing it) with bytes ide' "$(cat <<'FORGE_AC_3'
+uv run pytest -q tests/test_output.py
+FORGE_AC_3
+)"
 check AC-4 'Pipes are escaped with the 2n+1 backslash rule, CR/LF/CRLF inside cells become <' "$(cat <<'FORGE_AC_4'
 uv run pytest -q tests/test_escaping.py
 FORGE_AC_4
@@ -27,5 +31,13 @@ check AC-6 'Uneven rows lose no data: short rows are padded with empty cells, th
 uv run pytest -q tests/test_shape.py
 FORGE_AC_6
 )"
+check AC-7 'Input is decoded as UTF-8 with one leading BOM ignored for both files and stdin,' "$(cat <<'FORGE_AC_7'
+uv run pytest -q tests/test_encoding.py
+FORGE_AC_7
+)"
+check AC-8 'Empty input, missing/unreadable/directory input, invalid UTF-8, malformed CSV an' "$(cat <<'FORGE_AC_8'
+uv run pytest -q tests/test_errors.py
+FORGE_AC_8
+)"
 [ -z "$failed" ] || { echo "failed:$failed"; exit 1; }
-echo "all 5 acceptance check(s) passed"
+echo "all 8 acceptance check(s) passed"
