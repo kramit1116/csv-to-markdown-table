@@ -1,33 +1,47 @@
 # csvmd
 
-`csvmd` converts CSV into a GitHub Flavored Markdown pipe table. It reads one CSV source (a file
-or standard input) and writes the table to standard output or to a file. It runs offline, needs
-no account, and uses only the Python standard library at runtime.
+`csvmd` is a command-line tool that converts one CSV file, or standard input, into a GitHub
+Flavored Markdown pipe table. It is for people who paste tabular data into READMEs, issues, pull
+requests or other Markdown documents. It runs offline, needs no account, and uses only the Python
+standard library at runtime.
 
-Each CSV record becomes exactly one table row, so no data is lost:
+Each CSV record after parsing becomes one table row, and no cell is dropped:
 
-- Pipes are escaped so that GitHub's cell splitter never splits a cell, even after backslashes.
+- Pipes are backslash-escaped, including pipes that already follow backslashes.
 - Line breaks inside cells become `<br>`.
 - Short rows are padded with empty cells. If a data row is wider than the header, the header is
   widened.
 
-## Requirements and setup
+## Install
 
-- Python 3.11 or newer.
-- [uv](https://docs.astral.sh/uv/) to create the environment (only pytest is installed, for the tests).
+You need Python 3.11 or newer and [uv](https://docs.astral.sh/uv/). From a clone of this
+repository, run:
 
 ```sh
 uv sync --frozen
 ```
 
+This creates `.venv` with the locked development dependencies (pytest and what it depends on).
+The tool itself needs none of them.
+
 The project is not installed as a package and has no console script. Run it from the repository
-root with `python -m csvmd`:
+root with `python -m csvmd`.
+
+## Usage
+
+Convert the sample file:
 
 ```sh
 uv run python -m csvmd examples/sample.csv
 ```
 
-## Usage
+Show the help text:
+
+```sh
+uv run python -m csvmd --help
+```
+
+Synopsis:
 
 ```
 python -m csvmd [INPUT] [-o OUTPUT | --output OUTPUT] [-d DELIM | --delimiter DELIM]
@@ -41,7 +55,10 @@ python -m csvmd -h | --help
 | `-d`, `--delimiter DELIM` | Field delimiter, exactly one character (default `,`). `\t` (backslash, t) and `tab` both mean TAB. An empty value, more than one character, `"`, CR and LF are rejected. The delimiter is never auto-detected. |
 | `-h`, `--help` | Print usage and exit 0. |
 
-Examples:
+There are no configuration files, and `csvmd` defines no environment variables of its own. The
+options above are the whole configuration.
+
+Examples (replace `data.csv` and `data.tsv` with your own files):
 
 ```sh
 uv run python -m csvmd data.csv                 # file to stdout
@@ -159,10 +176,78 @@ uv sync --frozen
 uv run pytest -q
 ```
 
-Tests run offline. Each acceptance criterion has its own file in `tests/`.
+Tests run offline once the environment is set up. The test files in `tests/` are split by area:
+format, input, output, escaping, parsing, shape, encoding, errors, limits and standard-library-only
+imports.
 
-## Not supported
+## Known limitations
 
-Column alignment or padding, sorting, filtering or column selection; delimiter or encoding
-detection; input formats other than CSV and output formats other than GFM pipe tables;
-Markdown-to-CSV conversion; converting several files in one run; streaming very large files.
+### Not supported
+
+- Column alignment or padding, sorting, filtering or column selection.
+- Delimiter or encoding detection.
+- Input formats other than CSV, and output formats other than GFM pipe tables.
+- Markdown-to-CSV conversion.
+- Converting several files or directories in one run.
+- Streaming very large files. The whole input and output are held in memory.
+- A web or graphical interface, a published package or an installed console script.
+
+### Running the tool
+
+- `python -m csvmd` only works from the repository root (or with the root on Python's module
+  search path). From another directory it fails with `No module named csvmd`.
+- The tests compare output text and bytes. They do not render the tables with GitHub or any other
+  Markdown renderer.
+- A literal `<br>` in a cell is passed through, so in the output it looks the same as a converted
+  line break.
+
+### Errors that are not handled cleanly
+
+- Failures while writing to standard output are not caught. A closed pipe
+  (`uv run python -m csvmd big.csv | head -1`, with enough output) or a full disk ends in a Python
+  traceback instead of a `csvmd: error:` message.
+- If standard input is closed (for example with `<&-`) and `INPUT` is omitted or `-`, the tool
+  prints a Python `AttributeError` traceback instead of a `csvmd: error:` message.
+- Interrupting a run with Ctrl-C (SIGINT) prints a `KeyboardInterrupt` traceback.
+
+### Behaviour of `-o`
+
+`OUTPUT` is written to a temporary file in the same directory, which then replaces it. As a result:
+
+- If `OUTPUT` is a symlink, the link is replaced by a regular file and its target is left alone.
+- Other hard links to an existing `OUTPUT` keep the old content.
+- A read-only `OUTPUT` (for example mode `0444`) is still overwritten if its directory is
+  writable.
+- Devices and special files are not supported as `OUTPUT`. For `-o /dev/stdout`, an ordinary user
+  who cannot create files in `/dev` should expect an error. Where `/dev` is writable, the
+  `/dev/stdout` link itself is replaced by a regular file and nothing reaches standard output.
+  Omit `-o` to write to standard output.
+
+### Gaps in testing
+
+- No test covers an input file that exists but has no read permission (for example mode `000`).
+  Only missing files and directories are tested.
+- The command-line test for an unterminated quote checks that the message contains `line`, not a
+  specific line number. The Python API tests do check an exact line number.
+- Not independently verified: Python 3.11+ csv treats NUL as an ordinary character (no 'line
+  contains NUL' error). A NUL passed through unchanged in a manual run on Python 3.12.14; other
+  versions were not tried.
+
+### Assumptions made at intake
+
+- Assumption made at intake: "Small app" means a command-line tool, not a web page or desktop GUI.
+- Assumption made at intake: It is written in Python 3 and uses only the standard library at runtime, including the csv module for parsing.
+- Assumption made at intake: Input is one CSV source per run: a file path argument, or standard input when the path is omitted or is '-'.
+- Assumption made at intake: Output goes to standard output by default, with an option to write to a file instead.
+- Assumption made at intake: The output format is a GitHub Flavored Markdown pipe table.
+- Assumption made at intake: The first CSV row is always the table header.
+- Assumption made at intake: The delimiter is a comma by default and can be overridden with a command-line option (for example semicolon or tab). It is not auto-detected.
+- Assumption made at intake: Input and output are UTF-8, and a leading byte order mark on input is ignored.
+- Assumption made at intake: Pipe characters in cells are escaped, and line breaks inside a cell become `<br>`, so every CSV record stays on one table row.
+- Assumption made at intake: Other Markdown or HTML syntax inside cells is passed through unchanged.
+- Assumption made at intake: Rows with fewer cells than the widest row are padded with empty cells. If a data row is wider than the header, empty header cells are added, so no data is dropped.
+- Assumption made at intake: Blank lines in the input are skipped.
+- Assumption made at intake: A header-only CSV produces a table with a header and separator row and no data rows.
+- Assumption made at intake: Empty input, an unreadable file, invalid UTF-8 or malformed CSV produces an error message on standard error and a non-zero exit code.
+- Assumption made at intake: Files are of ordinary documentation size and fit in memory.
+- Assumption made at intake: Verification is done entirely offline with automated tests on local sample data.
